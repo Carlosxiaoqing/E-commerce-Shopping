@@ -1,0 +1,64 @@
+{
+  "name": "purchase-reorder",
+  "expertType": "agent",
+  "version": "0.1.0",
+  "description": "Prepare consent-first restock plans and source-bounded listing comparisons.",
+  "author": {
+    "name": "E-commerce-Shopping",
+    "email": "maintainer@example.invalid"
+  },
+  "agents": [
+    "./agents/purchase-reorder.md"
+  ],
+  "agentName": "purchase-reorder",
+  "skills": [
+    "./skills/purchase-reorder-calculator"
+  ],
+  "displayName": {
+    "zh": "复购与比价助手",
+    "en": "Restock and comparison assistant"
+  },
+  "profession": {
+    "zh": "采购计划助手",
+    "en": "Purchase planning assistant"
+  },
+  "displayDescription": {
+    "zh": "从你指定的订单截图或商品链接整理复购清单，按含运价格、好评率与发货速度筛选候选，付款由本人确认。",
+    "en": "Build restock plans and rank comparable listings. You decide and pay."
+  },
+  "avatar": "avatars/expert.png",
+  "categoryId": "07-SalesCommerce",
+  "defaultInitPrompt": {
+    "zh": "帮我根据这条已购商品制定补货计划",
+    "en": "Turn this purchased item into a restock plan"
+  },
+  "plugin": "purchase-reorder",
+  "tags": [
+    {
+      "zh": "复购",
+      "en": "Restock"
+    },
+    {
+      "zh": "比价",
+      "en": "Compare"
+    },
+    {
+      "zh": "采购清单",
+      "en": "Shopping list"
+    }
+  ],
+  "quickPrompts": [
+    {
+      "zh": "帮我根据这条已购商品制定补货计划",
+      "en": "Turn this purchased item into a restock plan"
+    },
+    {
+      "zh": "比较我发的几个商品，优先到手价和发货快",
+      "en": "Compare the supplied listings by delivered price and dispatch speed"
+    },
+    {
+      "zh": "列出这一轮要添购什么，生成待购清单",
+      "en": "List items to restock and prepare a review-only basket"
+    }
+  ]
+}

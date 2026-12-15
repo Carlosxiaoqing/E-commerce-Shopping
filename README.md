@@ -1,3 +1,11 @@
 # E-commerce Shopping
 
-A consent-first, WorkBuddy-based restock and listing comparison project. No live retail integration or checkout.
+优先提供 WorkBuddy「复购与比价助手」：用户通过聊天提交裁剪过的订单截图、商品图或候选链接，核对复购日期与有限范围的同款报价。付款去各官方平台自行完成，不提供无限制平台爬取、跨 App 读单或统一付款。
+
+版本 0.1 是符合公开专家结构的开发验收包，尚未在 WorkBuddy 上架，尚未接真实电商 API。仅用合成数据完成包和本地计算入口自测。
+
+- [专家开发与验收](workbuddy/README.md)
+- [最小在线试点与四方权限边界](workbuddy/PILOT.md)
+- [开发验收 ZIP](workbuddy/purchase-reorder-workbuddy-0.1.0.zip)
+
+不要向本仓库提交实际订单、账单截图、个人数据或密钥。
