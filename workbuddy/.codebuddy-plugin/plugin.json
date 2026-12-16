@@ -1,8 +1,8 @@
 {
   "name": "purchase-reorder",
   "expertType": "agent",
-  "version": "0.3.0",
-  "description": "Prepare consent-first restock plans and source-bounded listing comparisons.",
+  "version": "0.4.0",
+  "description": "Personal restock plans, optional authorized 1688 visual discovery, and evidence-backed landed-price comparisons.",
   "author": {
     "name": "E-commerce-Shopping",
     "email": "maintainer@example.invalid"
@@ -23,8 +23,8 @@
     "en": "Personal Restock and Comparison Advisor"
   },
   "displayDescription": {
-    "zh": "从你提供的截图或文字整理个人复购与参考价，证据充分时按到手价、同规格好评数或发货时效比价。",
-    "en": "Prepare personal restock plans and reference prices, then rank comparable listings by total, SKU-specific positive reviews, or dispatch."
+    "zh": "个人复购和含运比价。1688图搜需授权，候选只展示参考价；同规格、同数量、同市区且运费明确才排名。",
+    "en": "Personal restock and landed-price comparison. Optional authorized 1688 image search returns reference prices; comparable verified freight is required for ranking."
   },
   "avatar": "avatars/expert.png",
   "categoryId": "07-SalesCommerce",
@@ -53,8 +53,8 @@
       "en": "Turn this purchased item into a restock plan"
     },
     {
-      "zh": "我有截图或标价，帮我先整理候选和缺项",
-      "en": "Organize the reference prices and identify missing evidence"
+      "zh": "发一张商品图，授权后先找 1688 候选，再比含运报价",
+      "en": "Find 1688 visual candidates, then compare verified prices including freight"
     },
     {
       "zh": "列出这一轮要添购什么，生成待购清单",
