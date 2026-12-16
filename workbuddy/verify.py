@@ -45,7 +45,7 @@ class QA(unittest.TestCase):
 
     def test_manifest_and_verifiable_package_layout(self):
         d=json.loads(plugin.read_text())
-        self.assertEqual(d["version"],"0.2.0")
+        self.assertEqual(d["version"],"0.3.0")
         self.assertEqual(d["name"],d["agentName"])
         self.assertEqual(d["plugin"],d["name"])
         self.assertEqual(d["defaultInitPrompt"],d["quickPrompts"][0])
@@ -61,7 +61,7 @@ class QA(unittest.TestCase):
         self.assertLess(len(img),500000)
 
     def test_packaged_binary_and_hash(self):
-        path=p/"purchase-reorder-workbuddy-0.2.0.zip"
+        path=p/"purchase-reorder-workbuddy-0.3.0.zip"
         if not path.exists():self.skipTest("build package first")
         expected={
           ".codebuddy-plugin/plugin.json","README.md","avatars/expert.png",

@@ -264,6 +264,263 @@ def normalize(row, spec, pack, region, qty, checked_at, priorities):
     out["secondary_evidence_missing"] = by_metric[priorities[1]] if len(priorities)==2 else []
     return out,key
 
+
+# A deterministic boundary between host observations and the comparison engine.
+# Do not accept raw image bytes, fetch URLs or infer missing facts.
+SOURCE_KINDS=("attachment","user_text","authorized_page","unread_link")
+FIELD_NAMES=("seller","quoted_spec","pack","region","quantity","min_quantity","match",
+  "listing_price","unit","freight","discount","price_basis","in_stock",
+  "positive_count","rating_bp","review_total","review_scope","dispatch_hours","dispatch_basis")
+MONEY_FIELDS=("listing_price","unit","freight","discount")
+LABEL_MAP={
+    "店铺":"seller","商家":"seller","规格":"quoted_spec","包装":"pack","销售单位":"pack",
+    "地区":"region","收货地区":"region","报价件数":"quantity","起订量":"min_quantity",
+    "同款核验":"match","标价":"listing_price","挂牌价":"listing_price","展示价":"listing_price",
+    "已确认单价":"unit","实际单价":"unit","运费":"freight","适用优惠":"discount",
+    "价格口径":"price_basis","库存":"in_stock","同规格好评数":"positive_count","好评数":"positive_count",
+    "好评率":"rating_bp","总评价数":"review_total","总评":"review_total","好评口径":"review_scope",
+    "最迟出库":"dispatch_hours","发货口径":"dispatch_basis",
+}
+KNOWN_ANSWERS={
+ "match":{"已核实":"verified","待核":"candidate"},
+ "price_basis":{"普通账号":"standard","已确认适用会员":"eligible_member","会员待核":"unconfirmed","仅挂牌":"display_price"},
+ "review_scope":{"同规格":"exact_sku","混合规格":"mixed_variants","店铺":"shop"},
+ "dispatch_basis":{"商家最迟发货承诺":"seller_dispatch_max","预计送达":"delivery_eta","买家评论":"review_estimate"},
+ "in_stock":{"有货":True,"无货":False}
+}
+OPTION_FIELDS={
+ "match":("verified","candidate"),
+ "price_basis":("standard","eligible_member","unconfirmed","display_price"),
+ "review_scope":("exact_sku","mixed_variants","shop","unknown"),
+ "dispatch_basis":("seller_dispatch_max","delivery_eta","review_estimate","unknown"),
+}
+SENSITIVE_LABEL=re.compile(r"(?:手机号|手机号吗|联系电话|买家电话|订单号|订单编号|收货地址|详细地址|收货人|(?:\b(?:token|cookie|password|authorization)\b))\s*[:：]",
+                           re.I)
+SENSITIVE_VALUE=re.compile(r"(?<![0-9])1[3-9][0-9]{9}(?![0-9])|(?:token|cookie|password|authorization)\s*[:=]|身份证\s*[:：]",re.I)
+
+def quiet_sensitive(v, field=None):
+    if type(v) is not str: return False
+    if SENSITIVE_LABEL.search(v) or SENSITIVE_VALUE.search(v):
+        return True
+    # Region is only a municipality/two-level shipping area, never a postal address.
+    if field=="region" and re.search(r"[0-9]|号|栋|单元|楼层|详细|邮编",v):
+        return True
+    return False
+
+def interpret_field(field,v,parsed=False):
+    if v is None or (type(v) is str and v.strip().casefold() in ("","未知","待核","待确认","不清楚","null","unknown","—","?","？")):
+        return None
+    if quiet_sensitive(v,field):
+        raise ValueError("隐私字段不作为证据")
+    if field in KNOWN_ANSWERS and type(v) is str:
+        v=KNOWN_ANSWERS[field].get(v.strip(),v)
+    if field in OPTION_FIELDS:
+        return choice(v,OPTION_FIELDS[field])
+    if field=="in_stock":
+        if type(v) is not bool:raise ValueError("库存信息口径不明")
+        return v
+    if field in ("seller","quoted_spec","pack","region"):
+        return text(v,90,field)
+    if field in MONEY_FIELDS:
+        if parsed:
+            if type(v) is not str:raise ValueError("文本金额格式")
+            a=v.strip()
+            if field=="freight" and a in ("包邮","免运费","免邮"):return 0
+            if field=="discount" and a in ("无","无优惠","无可用优惠"):return 0
+            m=re.fullmatch(r"(?:¥|￥|CNY\s*)?([0-9]{1,7})(?:\.([0-9]{1,2}))?\s*(?:元)?",a,re.I)
+            if not m:raise ValueError("只接受明确金额")
+            v=int(m[1])*100+int((m[2] or "").ljust(2,"0"))
+        return integer(v,1 if field in ("listing_price","unit") else 0,999999999)
+    if field=="rating_bp" and parsed:
+        m=re.fullmatch(r"([0-9]{1,3})(?:\.([0-9]{1,2}))?\s*%",v.strip())
+        if not m:raise ValueError("好评率文本需要百分号")
+        v=int(m[1])*100+int((m[2] or "").ljust(2,"0"))
+    elif parsed:
+        unit=r"\s*(?:小时|h)?" if field=="dispatch_hours" else r"\s*(?:件|盒|包|个|条|次)?"
+        m=re.fullmatch(r"([0-9]{1,9})"+unit,v.strip(),re.I)
+        if not m:raise ValueError("只接受明确整数")
+        v=int(m[1])
+    low=1 if field in ("quantity","min_quantity") else 0
+    high={"quantity":9999,"min_quantity":9999,"rating_bp":10000,"dispatch_hours":8760}.get(field,999999999)
+    return integer(v,low,high)
+
+def parse_lines(raw):
+    if type(raw) is not str or len(raw)>5000:raise ValueError("文本证据过长或不是文字")
+    notice=[]
+    out=[]
+    for line in raw.splitlines():
+        line=line.strip()
+        if not line: continue
+        if quiet_sensitive(line):
+            notice.append("含隐私的一行已忽略")
+            continue
+        # Only an exact field label or a user's explicit report about a listing price.
+        m=re.fullmatch(r"([^\s:：]{1,10})\s*[：:]\s*(.*)",line)
+        if m and m[1] in LABEL_MAP:
+            out.append((LABEL_MAP[m[1]],m[2]))
+            continue
+        m=re.fullmatch(r"我(?:只|仅)?知道\s*(?:的)?\s*(?:标价|挂牌价|展示价)\s*(?:是|为|[：:])?\s*(.+?)[。]?",line)
+        if m:
+            out.append(("listing_price",m[1]))
+        elif re.match(r"^(?:标价|挂牌价|展示价)\s*[¥￥]?[0-9]",line):
+            out.append(("listing_price",re.sub(r"^(?:标价|挂牌价|展示价)\s*","",line)))
+        else:
+            notice.append("有未识别文字，未自动填充")
+    return out,notice
+
+def prepare(doc):
+    fields(doc,"op product spec pack region quantity priorities checked_at candidates")
+    checked_at=as_time(doc.get("checked_at"))
+    cands=doc.get("candidates")
+    if type(cands) is not list or not 1<=len(cands)<=30:raise ValueError("需要 1–30 个候选")
+    desired={}
+    for k in ("product","spec","pack","region"):
+        v=doc.get(k)
+        if quiet_sensitive(v,k):
+            raise ValueError("只填脱敏字段和配送市区")
+        desired[k]=None if v is None else text(v,90,k)
+    q=doc.get("quantity")
+    desired["quantity"]=None if q is None else integer(q,1,9999)
+    choices=doc.get("priorities")
+    if choices is not None and (
+       type(choices) is not list or not 1<=len(choices)<=2 or
+       any(type(k) is not str or k not in METRICS for k in choices) or len(set(choices))!=len(choices)):
+        raise ValueError("需要一项或明确先后的两项")
+    prepared=[]
+    quotes=[]
+    ref_prices=[]
+    for i,c in enumerate(cands,1):
+        fields(c,"platform sources")
+        platform=c.get("platform")
+        if platform is not None and (type(platform) is not str or platform not in PLATFORMS):
+            raise ValueError("未知平台")
+        refs=c.get("sources",[])
+        if type(refs) is not list or len(refs)>8:
+            raise ValueError("每个候选最多八个来源")
+        tally={k:[] for k in FIELD_NAMES}
+        notices=[]
+        urls=set()
+        timestamps=[]
+        seen_src=[]
+        for s in refs:
+            fields(s,"source kind captured_at fields text")
+            kind=choice(s.get("kind"),SOURCE_KINDS)
+            if kind is None:
+                notices.append("来源类型未标记")
+                continue
+            src=s.get("source")
+            if src is None or platform is None and not re.fullmatch(r"(?:截图|候选|报价)-[1-9][0-9]{0,2}",str(src)):
+                notices.append("来源缺失或候选平台未确认")
+                continue
+            try:
+                clean=safe_source(src,platform) if platform else src
+            except (TypeError,ValueError):
+                notices.append("非官方详情链接或来源编号不合法，未使用")
+                continue
+            if clean.startswith("https://"):urls.add(clean)
+            dt=s.get("captured_at")
+            try:
+                dt=as_time(dt).isoformat() if dt is not None else None
+            except (TypeError,ValueError,OverflowError):
+                notices.append("核验时间格式无效，作为未知")
+                dt=None
+            label={"source":clean,"kind":kind,"captured_at":dt}
+            seen_src.append(label)
+            if kind=="unread_link":
+                notices.append("链接未读取，此来源没有可验证字段")
+                continue
+            pairs=[]
+            f=s.get("fields",{})
+            if type(f) is not dict:
+                notices.append("结构化字段不是对象，未使用")
+                f={}
+            if set(f)-set(FIELD_NAMES):
+                notices.append("超出证据表的字段未使用")
+            pairs.extend((k,v,False) for k,v in f.items() if k in FIELD_NAMES)
+            if s.get("text") is not None:
+                p,nts=parse_lines(s["text"])
+                pairs.extend((k,v,True) for k,v in p)
+                notices+=nts
+            accepted=0
+            for k,v,parsed in pairs:
+                try:
+                    cv=interpret_field(k,v,parsed)
+                except (TypeError,ValueError,OverflowError):
+                    notices.append("字段 "+k+" 格式、口径或隐私检查未通过")
+                    continue
+                if cv is not None:
+                    tally[k].append({"value":cv,**label})
+                    accepted+=1
+            if accepted:
+                timestamps.append(as_time(dt) if dt is not None else None)
+        resolved={}
+        conflict_keys=[]
+        for k,vals in tally.items():
+            distinct={norm(x["value"]) if type(x["value"]) is str else x["value"] for x in vals}
+            if len(distinct)>1:
+                conflict_keys.append(k)
+                resolved[k]={"state":"conflict","value":None,"observations":vals}
+            elif len(distinct)==1:
+                resolved[k]={"state":"observed","value":vals[0]["value"],"observations":vals}
+            else:
+                resolved[k]={"state":"unknown","value":None,"observations":[]}
+        n={k:v["value"] for k,v in resolved.items()}
+        quote_src=next((z["source"] for z in seen_src if z["kind"]!="unread_link"),None)
+        conflict_links=len(urls)>1
+        if conflict_links:
+            notices.append("同组有多个商品链接，请拆成独立候选；不将这些字段合成一条可排名报价")
+        elif resolved["listing_price"]["state"]=="observed":
+            ref_prices.append({"candidate":i,"label":"仅挂牌参考价（不是含运实付或最低价）",
+                "amount_fen":n["listing_price"],"observations":resolved["listing_price"]["observations"],
+                "sku_state":"verified" if (n["match"]=="verified" and n["quoted_spec"] and n["pack"]
+                  and desired["spec"] and desired["pack"] and norm(n["quoted_spec"])==norm(desired["spec"])
+                  and norm(n["pack"])==norm(desired["pack"])) else "unknown",
+                "region":n["region"],"region_matches":(norm(n["region"])==norm(desired["region"])) if n["region"] and desired["region"] else None})
+        allowed_base=bool(platform and n["seller"] and quote_src and not conflict_links)
+        if not platform: notices.append("平台待确认")
+        if not n["seller"]: notices.append("店铺待确认")
+        if not timestamps or any(t is None for t in timestamps):
+            base_time=None
+        elif any(t>checked_at for t in timestamps):
+            # Preserve a future capture for the strict engine, rather than hiding it in a minimum.
+            base_time=max(timestamps).isoformat()
+        else:
+            base_time=min(timestamps).isoformat()
+        row=None
+        if allowed_base:
+            row={k:v for k,v in n.items() if k!="listing_price"}
+            row.update(platform=platform,seller=n["seller"],source=quote_src,captured_at=base_time)
+            quotes.append({"candidate":i,"quote":row})
+        prepared.append({"candidate":i,"platform":platform,"fields":resolved,"sources":seen_src,
+           "conflicts":conflict_keys,"notices":list(dict.fromkeys(notices)),"comparison_quote":row})
+    ranking=None
+    need=[k for k,v in desired.items() if v is None]
+    if choices is None:need.append("priorities")
+    if not need and quotes:
+        try:
+            ranking=compare({"op":"compare",**desired,"priorities":choices,"checked_at":checked_at.isoformat(),
+                            "quotes":[x["quote"] for x in quotes]})
+            for row in ranking["eligible"]+ranking["held"]:
+                row["candidate"]=quotes[row["submission_index"]-1]["candidate"]
+        except (TypeError,ValueError,OverflowError):
+            need.append("候选重复或证据输入异常，无法严格比较")
+    next_step=None
+    if ranking is None or ranking["conclusion"]!="comparable_candidates":
+        if any(x["conflicts"] for x in prepared):
+            next_step="先核对冲突字段的当前同款证据，不选边。"
+        elif need:
+            next_step="只确认还缺的比较口径（规格、销售单位、件数、配送市区或首选指标）；不要重复询问已给字段。"
+        elif ref_prices or not ranking or (choices and choices[0]=="price"):
+            next_step="如要严格比价，发同款同数量、显示配送市区、运费和可用优惠的脱敏页面或截图。"
+        elif choices and choices[0]=="positive":
+            next_step="如要比好评数，补同一规格明确的好评总数和起订量证据；好评率和总评不能代替。"
+        else:
+            next_step="如要比发货，补同款同地区的最迟出库承诺、库存和起订量证据；送达时间不算。"
+    return {"action":"preview_only","comparison_context":desired,"unknown_context":need,
+        "evidence_candidates":prepared,"reference_prices":ref_prices,"reference_scope":"unordered_display_prices_only",
+        "strict_comparison":ranking,"suggested_followup":next_step}
+
+
 def main():
     try:
         raw = sys.stdin.buffer.read(256001)
@@ -273,9 +530,9 @@ def main():
         if type(doc) is not dict:
             raise ValueError("需要 JSON 对象")
         op = doc.get("op")
-        fn = schedule if op == "schedule" else compare if op == "compare" else None
+        fn = schedule if op == "schedule" else compare if op == "compare" else prepare if op == "prepare" else None
         if fn is None:
-            raise ValueError("只支持 schedule 或 compare 操作")
+            raise ValueError("只支持 schedule、prepare 或 compare 操作")
         print(json.dumps(fn(doc),ensure_ascii=False))
     except (TypeError, ValueError, UnicodeError, OverflowError, RecursionError) as e:
         error = str(e) if not isinstance(e,(json.JSONDecodeError,UnicodeError,RecursionError)) else "JSON 格式不合规"

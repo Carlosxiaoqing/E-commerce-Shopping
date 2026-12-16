@@ -1,7 +1,7 @@
 {
   "name": "purchase-reorder",
   "expertType": "agent",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Prepare consent-first restock plans and source-bounded listing comparisons.",
   "author": {
     "name": "E-commerce-Shopping",
@@ -16,15 +16,15 @@
   ],
   "displayName": {
     "zh": "复购与比价助手",
-    "en": "Restock and comparison assistant"
+    "en": "Restock and Comparison Assistant"
   },
   "profession": {
-    "zh": "采购计划助手",
-    "en": "Purchase planning assistant"
+    "zh": "个人复购与比价顾问",
+    "en": "Personal Restock and Comparison Advisor"
   },
   "displayDescription": {
-    "zh": "从你指定的订单截图或商品链接整理复购清单，按含运价格、好评率与发货速度筛选候选，付款由本人确认。",
-    "en": "Build restock plans and rank comparable listings. You decide and pay."
+    "zh": "从你提供的截图或文字整理个人复购与参考价，证据充分时按到手价、同规格好评数或发货时效比价。",
+    "en": "Prepare personal restock plans and reference prices, then rank comparable listings by total, SKU-specific positive reviews, or dispatch."
   },
   "avatar": "avatars/expert.png",
   "categoryId": "07-SalesCommerce",
@@ -43,8 +43,8 @@
       "en": "Compare"
     },
     {
-      "zh": "采购清单",
-      "en": "Shopping list"
+      "zh": "个人补货",
+      "en": "Personal restock"
     }
   ],
   "quickPrompts": [
@@ -53,8 +53,8 @@
       "en": "Turn this purchased item into a restock plan"
     },
     {
-      "zh": "比较我发的几个商品，优先到手价和发货快",
-      "en": "Compare the supplied listings by delivered price and dispatch speed"
+      "zh": "我有截图或标价，帮我先整理候选和缺项",
+      "en": "Organize the reference prices and identify missing evidence"
     },
     {
       "zh": "列出这一轮要添购什么，生成待购清单",
@@ -62,4 +62,3 @@
     }
   ]
 }
-
