@@ -6,7 +6,7 @@ p=Path(__file__).resolve().parent
 files=(".codebuddy-plugin/plugin.json","README.md","avatars/expert.png",
        "agents/purchase-reorder.md","skills/purchase-reorder-calculator/SKILL.md",
        "skills/purchase-reorder-calculator/scripts/calculate.py")
-out=p/"purchase-reorder-workbuddy-0.2.0.zip"
+out=p/"purchase-reorder-workbuddy-0.3.0.zip"
 with zipfile.ZipFile(out,"w",compression=zipfile.ZIP_DEFLATED,compresslevel=9) as dest:
     for name in sorted(files):
         member=zipfile.ZipInfo(name,(2026,12,16,0,0,0))
