@@ -10,3 +10,10 @@ WorkBuddy「复购与比价助手」面向个人补货。支持本地整理截�
 - [0.4.0 验收档案](workbuddy/RELEASE-0.4.0.md) · [上一版档案](workbuddy/RELEASE-0.3.0.md)
 
 请勿向仓库提交真实截图、订单、私人数据或凭据。
+
+## 只发图版本：1688 拍照找货
+
+如果想直接发一张商品图、让 WorkBuddy 去 1688 找商品，不先找候选，使用独立的 **1688 拍照找货 0.5.0**，不是上面的 0.4.0 复购与比价助手。已做最终 ZIP 离线验收；需本人完成本地官方授权，Windows WorkBuddy 附件和真实账号仍待联调。
+
+- [1688 拍照找货专家 ZIP](workbuddy/1688-photo-finder-workbuddy-0.5.0.zip)
+- [Windows/macOS 首用说明](workbuddy/photo-finder/README.md) · [验收档案](workbuddy/RELEASE-1688-PHOTO-0.5.0.md)

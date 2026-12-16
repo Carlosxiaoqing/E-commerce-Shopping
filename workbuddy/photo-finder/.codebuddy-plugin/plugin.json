@@ -1,0 +1,19 @@
+{
+  "name": "1688-photo-finder",
+  "expertType": "agent",
+  "version": "0.5.0",
+  "description": "Find visual product candidates on 1688 from one expressly attached local photo.",
+  "author": {"name":"E-commerce-Shopping","email":"maintainer@example.invalid"},
+  "agents": ["./agents/1688-photo-finder.md"],
+  "agentName": "1688-photo-finder",
+  "skills": ["./skills/1688-photo-finder"],
+  "displayName": {"zh":"1688 拍照找货","en":"1688 Photo Finder"},
+  "profession": {"zh":"1688 商品图搜助手","en":"1688 Visual Product Discovery Assistant"},
+  "displayDescription": {"zh":"直接发送一张商品图，从1688找相似商品，显示商品链接、参考单价和起订量。含运比价只用已核实报价。","en":"Send one product photo to find 1688 candidates, links, reference prices, and minimum quantities."},
+  "avatar": "avatars/expert.png",
+  "categoryId": "07-SalesCommerce",
+  "defaultInitPrompt": {"zh":"直接发送一张脱敏商品图，无需填写其他信息","en":"Send one product photo, with no extra information"},
+  "plugin": "1688-photo-finder",
+  "tags": [{"zh":"以图搜货","en":"Visual Search"},{"zh":"1688","en":"1688"},{"zh":"商品参考价","en":"Reference Prices"}],
+  "quickPrompts": [{"zh":"直接发送一张脱敏商品图，无需填写其他信息","en":"Send one product photo, with no extra information"}]
+}
