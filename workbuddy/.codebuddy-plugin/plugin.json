@@ -1,7 +1,7 @@
 {
   "name": "purchase-reorder",
   "expertType": "agent",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Prepare consent-first restock plans and source-bounded listing comparisons.",
   "author": {
     "name": "E-commerce-Shopping",
@@ -62,3 +62,4 @@
     }
   ]
 }
+
