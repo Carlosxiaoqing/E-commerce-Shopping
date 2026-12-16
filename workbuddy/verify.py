@@ -45,7 +45,7 @@ class QA(unittest.TestCase):
 
     def test_manifest_and_verifiable_package_layout(self):
         d=json.loads(plugin.read_text())
-        self.assertEqual(d["version"],"0.3.0")
+        self.assertEqual(d["version"],"0.4.0")
         self.assertEqual(d["name"],d["agentName"])
         self.assertEqual(d["plugin"],d["name"])
         self.assertEqual(d["defaultInitPrompt"],d["quickPrompts"][0])
@@ -61,17 +61,19 @@ class QA(unittest.TestCase):
         self.assertLess(len(img),500000)
 
     def test_packaged_binary_and_hash(self):
-        path=p/"purchase-reorder-workbuddy-0.3.0.zip"
+        path=p/"purchase-reorder-workbuddy-0.4.0.zip"
         if not path.exists():self.skipTest("build package first")
         expected={
           ".codebuddy-plugin/plugin.json","README.md","avatars/expert.png",
           "agents/purchase-reorder.md","skills/purchase-reorder-calculator/SKILL.md",
-          "skills/purchase-reorder-calculator/scripts/calculate.py"}
+          "skills/purchase-reorder-calculator/scripts/calculate.py",
+          "skills/purchase-reorder-calculator/scripts/market_1688.py"}
         with ZipFile(path) as z:
             self.assertIsNone(z.testzip())
             self.assertEqual(set(z.namelist()),expected)
             for n in expected:self.assertEqual(z.read(n),(p/n).read_bytes())
-        self.assertEqual((p/"SHA256SUMS").read_text().split()[0], hashlib.sha256(path.read_bytes()).hexdigest())
+        self.assertEqual(dict(reversed(line.split()) for line in (p/"SHA256SUMS").read_text().splitlines())[path.name],
+                         hashlib.sha256(path.read_bytes()).hexdigest())
 
     def schedule(self,last,today="2026-12-16",months=3,lead_days=7,code=0):
         return self.call(dict(op="schedule",last_purchase=last,today=today,months=months,lead_days=lead_days),code)

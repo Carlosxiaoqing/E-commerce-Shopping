@@ -10,7 +10,7 @@ import sys
 import unittest
 
 base=Path(__file__).resolve().parent
-archive=base/"purchase-reorder-workbuddy-0.3.0.zip"
+archive=base/"purchase-reorder-workbuddy-0.4.0.zip"
 T="2026-12-16T07:50:00+08:00"
 seen="2026-12-16T07:49:00+08:00"
 
