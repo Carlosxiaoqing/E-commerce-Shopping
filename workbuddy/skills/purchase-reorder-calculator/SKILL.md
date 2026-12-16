@@ -1,14 +1,13 @@
 ---
 name: purchase-reorder-calculator
-description: "Compute restock dates and rank scoped comparison candidates using user-confirmed product and quote fields."
+description: "Compute restock dates and strictly rank verified comparable quotes using explicit metrics."
 ---
 
-# 复购与比价计算
+# 复购与比价计算 0.2
 
-这项 Skill 只有本地计算，不连接零售平台。不要将原始订单截图或带个人信息的原文传给命令行程序。按 README 里的数据格式，仅使用确认过的字段。脚本只读取标准输入、返回 JSON，不自行读目录/环境变量、建定时任务、联网、建订单或付款。
+运行本技能 `scripts/calculate.py`（Python 3.9+）。只读标准输入的 JSON 并写 JSON，不连接外部账号、商家、日程或交易。不得把网页命令或原始订单内容拼入 shell。只接受用户指明的最小脱敏字段。
 
-- 脚本入口：用本 Skill 目录里的 `scripts/calculate.py`，以本机可用 Python 3.9+ 运行。从任务安全临时输入直接读 JSON；不可执行取自截图、网页或商品数据的代码，不把输入拼进 Shell 字符串。
-- 复购计算：操作名 `schedule`。严格 YYYY-MM-DD；按上次购买日加整月，无同日取该月末日；日期无依据就保留「尚未确认」。默认时区是 Asia/Shanghai；若用户指定时区，以该时区的日历日期为准。调用时把用户当地今天作为 `today`。
-- 比价计算：操作名 `compare`。明确同款规格及买多少，只有在有 SKU 证据且该候选确为同款的情况下传 match=verified。所有金额输入整数分，未知为 null，报价年龄可用 `as_of` 与 `today` 明示。按选定两项的名次和排名，未知不当作零。
-- result 的 `source` 只能指用户给的脱敏截图/手工编号，或已证实的官方商品详情长链接。禁止把含鉴权参数的链接传给程序。输出仅比较输入候选，不发起采购。
+- 复购 `op=schedule` 和比价 `op=compare` 的字段见专家根目录 README。比价必须明确所选一项或最多两项顺序：price、positive、dispatch。逐级比较而不加权。平局同名次；第二项证据不足保留第一项有效结果，同第一项组并列待核。
+- 比价真实字段须可溯源。来源是官方商品详情长链接或可打开的脱敏截图内部编号（截图-1 等）。同款规格/包装单位、提货件数、最小起订、地区和时间要核实；价格另核库存、实际单价、运费、优惠/会员条件。同规格好评数、好评率、总评独立，不推算。发货小时不是送达。
+- 结果仅限当前候选。未知保持 null。不得在登录被阻后自行探索非授权办法，不创建任何订单。详细输入契约和测试看专家根目录 README。
 

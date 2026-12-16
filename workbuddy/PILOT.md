@@ -23,3 +23,9 @@
 - [WorkBuddy 定时任务](https://www.workbuddy.cn/docs/workbuddy/From-Beginner-to-Expert-Guide/Function-Description/Automation-Guide)：本地与云端不同，云沙箱不访问本机文件，原生云定时任务不支持企业微信推送。
 - [iOS 文件系统](https://developer.apple.com/library/content/documentation/FileManagement/Conceptual/FileSystemProgrammingGuide/FileSystemOverview/FileSystemOverview.html) · [Android 应用沙盒](https://developer.android.com/guide/components/fundamentals)：互相隔离。手机 App 也需要网站授权 API、其他 App 显式分享或用户自己选素材。App 可以改善拍照体验，不能解决权限。
 
+
+
+## 0.2 的验收口径
+
+独立比较到手价、好评数、出库承诺，或者先比第一项再破同值；旧的两项总名次不再采用。评价截图须能证明同规格好评数，不能从总评、好评率或历史发货评论推算。复核同地区、实付优惠/会员条件及起订量，不能补零。已有 10 个真实案例的私人审计只作为回归输入：维持当时截面，不重复登录或对外发询价。
+
