@@ -45,6 +45,10 @@ async def main():
                 assert issued["status"] == "awaiting_browser"
                 check = await call("verify_cart", report_id=rid, attempt=issued["attempt"])
                 assert "function" in json.loads(check.content[0].text)
+                view = await call("compare", target=target, quotes=[row], cart_mode="off")
+                view_id = re.search(r"比价单 `([a-f0-9]+)`", view.content[0].text)[1]
+                blocked = await session.call_tool("add_to_cart", dict(report_id=view_id, cart_quantity_before=0))
+                assert blocked.isError
                 p = await call("promotion",amount=8900,threshold=10000,reduction=2000)
                 assert json.loads(p.content[0].text)["saving"] == 900
                 s = await call("search",image_base64=photo())

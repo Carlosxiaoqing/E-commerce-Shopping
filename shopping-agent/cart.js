@@ -1,5 +1,10 @@
 (control, shop, count, ...options) => {
   const request = null /*REQUEST*/;
+  if (/验证码拦截|请完成验证|请完成安全验证|请完成下方验证|滑动验证|安全校验|人机验证/.test(
+      document.title + " " + document.body.innerText.slice(0, 2000))) {
+    return {status:request.mode === "add" ? "paused_before_click" : "paused_verify",
+      reason:"请在原标签完成平台验证。不要刷新、重试访问或关闭标签。"};
+  }
   const stop = reason => ({status: "unconfirmed", reason});
   const visible = el => el instanceof HTMLElement && el.isConnected &&
     el.ownerDocument === document && el.getClientRects().length > 0 &&

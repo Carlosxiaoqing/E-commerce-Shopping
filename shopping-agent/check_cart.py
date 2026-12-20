@@ -45,11 +45,14 @@ async def exercise(session, browser):
         target = dict(spec=spec, quantity=quantity, district="测试区")
         current = dict(**target, url=url, shop=shop, match="精确同款", evidence=title,
                        selection_confirmed=True, page=await page.evaluate(reader))
-        ranked = await call("compare", target=target, quotes=[current])
+        other = dict(current, url="https://item.taobao.com/item.htm?id=222", shop="其他店",
+                     page=dict(current["page"], platform="淘宝天猫", item_id="222",
+                               payable=4000, total=4000, goods=4000))
+        ranked = await call("compare", target=target, quotes=[other,current])
+        assert "自动加购目标为编号 1" in ranked
         rid = re.search(r"比价单 `([a-f0-9]+)`", ranked)[1]
-        current["page"] = await page.evaluate(reader)
-        action = await call("add_to_cart", report_id=rid, user_request="加购第1个",
-                            current=current, cart_quantity_before=0)
+        action = await call("add_to_cart", report_id=rid, cart_quantity_before=0)
+        assert action["url"] == url
         script = action["function"]
         color, size = spec.split()
         await page.goto(url)
@@ -75,6 +78,11 @@ async def exercise(session, browser):
               }}
             </script>""")
         args = ["#add", "#shop", "#count", "#color", "#size"]
+        await page.evaluate("document.title = '验证码拦截'")
+        assert (await run(script, *args))["status"] == "paused_before_click"
+        assert (await run(reader))["status"] == "paused_checkout"
+        assert await page.evaluate("window.added") == 0
+        await page.evaluate("document.title = '商品'")
         assert (await run(script, "#pay", *args[1:]))["status"] == "unconfirmed"
         await page.fill("#count", "12")
         assert (await run(script, *args))["status"] == "unconfirmed"
@@ -95,6 +103,9 @@ async def exercise(session, browser):
             <div><a href="{added["url"]}" id=link>{title}</a>
             <input id=count value="99"><span id=spec>{added["spec"]}</span></div></section>""")
         v_args = ["#link", "#shop", "#count", "#spec"]
+        await page.evaluate("document.title = '请完成验证'")
+        assert (await run(verify["function"], *v_args))["status"] == "paused_verify"
+        await page.evaluate("document.title = '购物车'")
         assert (await run(verify["function"], *v_args))["status"] == "unconfirmed"
         await page.fill("#count", added["count"])
         result = await run(verify["function"], *v_args)

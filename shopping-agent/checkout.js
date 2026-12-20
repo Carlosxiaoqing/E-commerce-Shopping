@@ -1,6 +1,10 @@
 async () => {
   // Read-only function for rc-webmcp.evaluate_script. Never return page text or session URLs.
   const read = () => {
+    if (/验证码拦截|请完成验证|请完成安全验证|请完成下方验证|滑动验证|安全校验|人机验证/.test(
+        document.title + " " + document.body.innerText.slice(0, 2000))) {
+      return {error:"请在当前标签完成平台验证，暂停访问，不刷新重试", status:"paused_checkout"};
+    }
     const {protocol, hostname, search} = location;
     const retail = /^(buy|buyout)\.(taobao|tmall)\.com$/.test(hostname);
     const wholesale = /^(trade|order|buy)\.1688\.com$/.test(hostname);
@@ -47,6 +51,7 @@ async () => {
     if (first.error) return first;
     await new Promise(resolve => setTimeout(resolve, 800));
     const second = read();
+    if (second.error) return second;
     if (JSON.stringify(first) !== JSON.stringify(second)) return {error:"报价变化中，请等结算完成"};
     return {...second, checked_at: new Date().toISOString()};
   } catch {
