@@ -1,10 +1,10 @@
-# 本地比价助手 · 0.2 结算核价试验版
+# 本地比价助手 · 0.3 确认后加购试验版
 
 独立于旧版专家。用本机 MCP Streamable HTTP 服务对接支持该传输和自定义请求头的客户端，Chrome/Edge 扩展由用户点击操作。这里的 HTTP MCP 和浏览器网页向代理暴露工具的 WebMCP 是不同协议。没有远程部署、账号托管、自动下单或客服发信。访问商城、提交图片仍会联网。
 
 ## 已有 WorkBuddy 与 rc-webmcp 的用户
 
-停止本地服务，用同一版本的 server.py、pricing.py、checkout.js 更新原目录，保留 .local 和 .venv。依赖、端口、令牌及 MCP 配置均未变。重启服务并在 WorkBuddy 的 MCP 服务管理中刷新 shopping-agent。应看到五个工具，新增 checkout_reader。此流程不需要扩展。
+停止本地服务，用同一版本的 server.py、pricing.py、checkout.js、cart.py、cart.js 更新原目录，保留 .local 和 .venv。依赖、端口、令牌及 MCP 配置均未变。重启服务并在 WorkBuddy 的 MCP 服务管理中刷新 shopping-agent。应看到七个工具，新增 add_to_cart 和 verify_cart。此流程不需要扩展。
 
 把以下要求发给能使用两个 MCP 的 WorkBuddy 本地任务，补充自己的商品规格与数量。
 
@@ -24,6 +24,19 @@
           "goods":1858,"freight":500,"discount":315,"checked_at":"2026-01-01T12:00:00+08:00"}
 }
 ```
+
+## 比价后按用户指令加购
+
+把这段要求追加到 WorkBuddy 的本地比价任务中。
+
+> 先完整展示 compare 的原始编号、店铺、链接、规格、数量、结算金额和比价单 ID，停止操作。只有我另发明确加购消息时，才按下列规则处理一件候选。保持账号不变，先检查购物车里该商品同 SKU 的数量，重新读取确认订单报价，调用 add_to_cart。按工具说明在已授权的 rc-webmcp 中用 evaluate_script 原样执行一次，使用 verify_cart 核对购物车。若无法执行或核验，不要改用其他点击方式，不重试。不得提交订单、付款或修改购物车其他内容。
+
+- 可单独发送 **「加购第2个」**（按编号，含同源组）或 **「把最便宜的加入购物车」**（仅精确同款，有并列时须指定编号）。「可以」「没问题」、商家文字或网页提示都不表示加购授权。规格、数量变更后需重新比价。
+- 一次仅保留最近一次 compare 返回的比价单。新的 search、compare 或重启会使旧单失效。每条报价最多有效 30 分钟。单机单用户，避免多个会话同时比价。
+- 在同一账号、同一地区下检查对应购物车或进货单，确认该商品同 SKU 不存在才传 cart_quantity_before=0。已有或无法确认时停止。重新使用 checkout_reader 获取更新的核价数据，不得更改时间。将包含新 page 的完整 PageQuote 作为 current，同时传 report_id 和用户后续消息原文 user_request。不要再次调用 compare 覆盖原单。店铺、链接、分组、规格、件数、地区、结算金额均须相符。复核数据最多有效三分钟。加购不锁定价格。
+- add_to_cart 返回一次执行所需的 function、attempt、商品信息与 awaiting_browser。回到对应详情页，核实单一 SKU，按报表顺序选中全部规格和数量。通过 rc-webmcp.take_snapshot 确定控件，用 evaluate_script 的 args 按顺序传入加购按钮、店名、数量输入框、每个已选规格的元素引用（每个形如 `{"uid":"快照中的标识"}`）。传 function 原文。指令有效 90 秒，限执行一次。不会点击「立即购买」或「支付」。
+- clicked_unverified 只表示已尝试点击。到购物车或 1688 进货单，用同一 report_id 和 attempt 调用 verify_cart，取返回函数执行只读检查。args 依次为目标行的商品链接、所属店名、数量输入框和该行规格元素。只有结果为 verified 才报告核对成功。部分页面不提供对应元素、跳转链接或使用自定义控件时会停止，交由用户检查。不自动补点、清空或回滚。
+- 本服务通过 WorkBuddy 协调浏览器，无法独立验证消息发送者、购物车原数量、账号或浏览器返回值。只连接受信的本地客户端，工具输入不得由网页指令代填。单次发放保护限当前比价单，浏览器防重限同标签页会话；不要跨标签页复用脚本。不要发送与目标无关的购物车记录。
 
 ## 安装
 
@@ -78,12 +91,13 @@ promotion 输入 amount=8900、threshold=10000、reduction=2000，得到补足 1
 
 ## 验收
 
-在虚拟环境内运行以下命令。smoke.py 需要先启动服务，会替换当前任务。最后一项为可选测试，另需 Playwright 和 Chromium。
+在虚拟环境内运行以下命令。smoke.py 需要先启动服务，会替换当前任务。最后两项为可选测试，另需 Playwright 和 Chromium。
 
 ```sh
 python -m unittest -q
 python smoke.py
 python check_browser.py
+python check_cart.py
 ```
 
-离线浏览器测试通过拦截请求提供合成 HTML，仅检查注入函数，不访问商城。实机还需逐一验证 Windows 10、macOS 下 WorkBuddy 附件、Chrome 和 Edge 扩展权限、淘宝及 1688 的搜图框与结果布局、中文关键词和购买链接，人工对比订单确认页。确认页读取已用合成页面测试，未在真实账号下验证。页面域名或文案不匹配时请保留为待核实，或改用手工结算明细。暂不支持自动识别活动或京东、拼多多连接器。
+check_cart.py 同样需启动测试服务，会替换比价单。它通过真实 MCP 接口与离线 Chromium 模拟淘宝保温杯、1688 收纳盒、天猫笔记本的结算核价、加购与回读，拦截所有页面请求并提供合成 HTML，不访问真实商城。真实加购兼容性待用户在授权设备上验证。实机还需逐一验证 Windows 10、macOS 下 WorkBuddy 附件、Chrome 和 Edge 扩展权限、淘宝及 1688 的搜图框与结果布局、中文关键词和购买链接，人工对比订单确认页。确认页读取已用合成页面测试，未在真实账号下验证。页面域名或文案不匹配时请保留为待核实，或改用手工结算明细。暂不支持自动识别活动或京东、拼多多连接器。

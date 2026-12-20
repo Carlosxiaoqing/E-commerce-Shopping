@@ -113,7 +113,7 @@ def yuan(n):
     return "待查" if n is None else f"¥{n//100}.{n%100:02d}"
 
 
-def report(target, quotes):
+def report(target, quotes, *, ranked=None):
     groups = {}
     now = datetime.now(timezone.utc)
     # A later checkout supersedes an earlier one, even when a coupon expired.
@@ -166,7 +166,7 @@ def report(target, quotes):
                  *map(yuan, [goods, freight, q.fees, discount]),
                  "—" if reason else "**" + yuan(payable) + "**", reason or "按结算应付额排名",
                  safe(q.evidence), source, checked_at.isoformat(), f"[购买]({url})"]
-        groups.setdefault(group, []).append((payable if not reason else 0, site, cells))
+        groups.setdefault(group, []).append((payable if not reason else 0, site, cells, q))
     lines = [f"### 本次样本 · {safe(target.spec)} × {target.quantity} · {safe(target.district)}"]
     for group in ("精确同款", "同源", "疑似同源", "待核实或排除"):
         rows = sorted(groups.get(group, []), key=lambda row: row[0])
@@ -180,12 +180,17 @@ def report(target, quotes):
             else:
                 lines.append("仅一条结算记录，暂无第二条可比较。")
             minima = {}
-            for total, site, _ in rows:
+            for total, site, _, _ in rows:
                 minima.setdefault(site, yuan(total))
             lines.append("各平台最低 " + "，".join(f"{s} {p}" for s, p in minima.items()) + "\n")
-        lines += ["平台|店铺|规格|件数|地区|展示价|商品额|运费|附加费|优惠|结算应付|状态|依据|来源|核验时间|链接",
-                  "|".join(["---"] * 16)]
-        lines.extend("|".join(cells) for _, _, cells in rows)
+        lines += ["编号|平台|店铺|规格|件数|地区|展示价|商品额|运费|附加费|优惠|结算应付|状态|依据|来源|核验时间|链接",
+                  "|".join(["---"] * 17)]
+        for _, _, cells, quote in rows:
+            number = "—"
+            if ranked is not None and group != "待核实或排除":
+                ranked.append(quote)
+                number = str(len(ranked))
+            lines.append("|".join([number, *cells]))
     if not groups.get("精确同款"):
         lines.append("\n暂无可排名的精确同款结算记录。")
     return "\n".join(lines)
