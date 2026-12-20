@@ -1,0 +1,8 @@
+{
+  "manifest_version": 3,
+  "name": "本地比价 · 淘宝与1688",
+  "version": "0.1.0",
+  "permissions": ["activeTab", "scripting", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": {"default_popup": "popup.html"}
+}

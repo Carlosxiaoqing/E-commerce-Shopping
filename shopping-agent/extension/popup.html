@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="zh"><meta charset="utf-8">
+<style>
+body{width:300px;margin:18px;color:#183434;font:14px/1.55 system-ui}
+button,input{border:1px solid #bad1cd;border-radius:6px;padding:8px;margin:4px 0}
+button{background:#125954;color:white;cursor:pointer}
+img{display:block;max-width:200px;max-height:130px}
+p{white-space:pre-wrap;overflow-wrap:anywhere}
+</style>
+<h3>本地比价助手</h3>
+<input type="password" id="key" placeholder="本地令牌（仅本次浏览器会话）">
+<button id="load">读取任务</button>
+<section hidden id="job">
+<img id="preview" alt="">
+<p id="keywords"></p>
+<button id="tb">淘宝</button> <button id="ali">1688</button>
+<label id="fallback"><input type="checkbox" id="useWords">改用关键词，保留参考图</label><p>图搜请先在目标网站打开搜图框，再点击下方按钮。填入商品图可能立即上传。</p>
+<button id="upload">确认向当前平台提交上图</button>
+<button id="collect">收集本页商品</button>
+</section>
+<p id="status" role="status"></p>
+<script src="popup.js"></script>
+</html>
