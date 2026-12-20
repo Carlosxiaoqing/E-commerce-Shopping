@@ -18,11 +18,22 @@ async def main():
             async with ClientSession(rx,tx) as session:
                 await session.initialize()
                 tools = await session.list_tools()
-                assert {t.name for t in tools.tools} == {"search","compare","results","promotion"}
+                assert {t.name for t in tools.tools} == {"search","compare","results","promotion","checkout_reader"}
                 async def call(name, **args):
                     r = await session.call_tool(name,args)
                     assert not r.isError, r.content
                     return r
+                script = await call("checkout_reader")
+                assert script.content[0].text.startswith("async () =>")
+                from datetime import datetime, timezone
+                target = dict(spec="黑色 M", district="测试区", quantity=1)
+                page = dict(platform="淘宝天猫", item_id="123", payable=2043, total=2043,
+                            goods=1858, freight=500, discount=315,
+                            checked_at=datetime.now(timezone.utc).isoformat())
+                row = dict(**target, url=TB, shop="甲", match="精确同款", evidence="确认单一款式",
+                           listing_price=857, selection_confirmed=True, page=page)
+                ranked = await call("compare", target=target, quotes=[row])
+                assert "淘宝 ¥20.43" in ranked.content[0].text
                 p = await call("promotion",amount=8900,threshold=10000,reduction=2000)
                 assert json.loads(p.content[0].text)["saving"] == 900
                 s = await call("search",image_base64=photo())

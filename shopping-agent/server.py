@@ -13,7 +13,7 @@ from PIL import Image, ImageOps
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse
 
-from pricing import Target, Quote, product, promotion, report
+from pricing import Target, Quote, PageQuote, product, promotion, report
 
 PORT = 17868
 state = {}
@@ -26,7 +26,11 @@ async def cleanup():
             state.clear()
 
 
-mcp = FastMCP("本地比价", port=PORT, stateless_http=True, json_response=True)
+mcp = FastMCP(
+    "本地比价", port=PORT, stateless_http=True, json_response=True,
+    instructions="比价任务逐店核实同款同规格同地区。使用 checkout_reader 配合获授权的 rc-webmcp 只读核价，"
+                 "再调用 compare。展示价和预估运费不参与排名。禁止提交订单、支付或变更账号权益。",
+)
 mcp.tool()(promotion)
 ROOT = Path(__file__).resolve().parent / ".local"
 
@@ -53,8 +57,18 @@ def fingerprint(data):
 
 
 @mcp.tool()
-def compare(target: Target, quotes: list[Quote]) -> str:
-    """按用户提供的核价证据生成报表。金额为整单分，必须如实填写来源，不能从列表价推断结算价。"""
+def checkout_reader() -> str:
+    """返回 rc-webmcp.evaluate_script 的只读 function。逐店核价，不能只检查标价最低的一家。进入已授权的未提交确认订单页，确认是单个候选的正确规格、数量和地区。
+    仅在确定安全时进入预览，绝不点击提交订单、立即支付或一键下单。不要返回页面全文、地址、电话或结算链接。
+    将成功结果原样作为 compare 每条报价的 page。error 时列为待核实，不以标价补全。
+    """
+    return (ROOT.parent / "checkout.js").read_text(encoding="utf-8").strip()
+
+
+@mcp.tool()
+def compare(target: Target, quotes: list[PageQuote | Quote]) -> str:
+    """按30分钟内确认订单页最终应付升序。优先传 checkout_reader 实测的 page，并核对单一商品及所选选项后填 selection_confirmed。
+    也接受人工结算明细。整单金额单位分，listing_price 仅参考，不复用预计运费，不重复扣优惠。未核实的另列。"""
     return report(target, quotes)
 
 
